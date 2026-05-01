@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ねむりの広場</title>
+    <style>
+        :root {
+            --ui-font: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            --shadow: 5px 5px 0px rgba(0,0,0,0.2);
+            --paw-main-color: #FFB7C5;
+            --paw-skin-color: #FFFFFF;
+            --timer-bg: rgba(255, 255, 255, 0.98);
+            --neon-color: rgba(255, 255, 255, 0.8);
+            --bg-color: #A5D6A7; 
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: var(--ui-font);
+            background-color: #333;
+        }
+
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* 背景レイヤー */
+        #bg-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 0;
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(rgba(255,255,255,0.3) 15%, transparent 16%),
+                radial-gradient(rgba(255,255,255,0.3) 15%, transparent 16%);
+            background-size: 60px 60px;
+            background-position: 0 0, 30px 30px;
+            transition: all 1s ease;
+        }
+
+        #bg-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1;
+            transition: background 1s ease;
+        }
+
+        #timer-board {
+            margin-top: 20px; /* さらに上へ */
+            width: 88%;
+            background: var(--timer-bg);
+            border-radius: 24px;
+            padding: 12px;
+            text-align: center;
+            z-index: 10;
+            box-shadow: var(--shadow);
+            border: 4px solid #5D4037;
+        }
+
+        #timer-display {
+            font-size: 42px;
+            font-weight: 900;
+            color: #5D4037;
+            letter-spacing: 2px;
+            margin: 2px 0;
+        }
+
+        #animal-field {
+            position: absolute;
+            width: 100%; height: 100%;
+            top: 0; left: 0;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .animal {
+            position: absolute;
+            font-size: 70px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: auto;
+            cursor: pointer;
+            filter: drop-shadow(0 0 15px var(--neon-color));
+            animation: neon-pulse 3s infinite ease-in-out;
+        }
+
+        @keyframes neon-pulse {
+            0%, 100% { filter: drop-shadow(0 0 10px var(--neon-color)); }
+            50% { filter: drop-shadow(0 0 25px var(--neon-color)); }
+        }
+
+        .animal-shadow {
+            width: 55px; height: 10px;
+            background: rgba(0,0,0,0.15);
+            border-radius: 50%;
+            margin-top: -5px;
+        }
+
+        /* 中央の操作エリア（位置を下げた） */
+        #paw-button-container {
+            position: absolute;
+            bottom: 100px; /* 120pxから下げた */
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+        }
+
+        #sleep-btn-paw {
+            width: 130px;
+            height: 120px;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.1s ease;
+            filter: drop-shadow(6px 8px 0px rgba(0,0,0,0.1));
+            margin-bottom: 20px; 
+        }
+
+        #sleep-btn-paw:active { transform: scale(0.9) translateY(4px); }
+
+        .toe-pad {
+            position: absolute;
+            background: var(--paw-skin-color);
+            border-radius: 50%;
+            width: 32px; height: 42px;
+            border: 4px solid #5D4037;
+        }
+        .toe-pad::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 18px; height: 28px;
+            background: var(--paw-main-color);
+            border-radius: 50%;
+        }
+        .tp-1 { top: 10px; left: 0px; transform: rotate(-30deg); }
+        .tp-2 { top: -10px; left: 32px; transform: rotate(-5deg); }
+        .tp-3 { top: -10px; right: 32px; transform: rotate(5deg); }
+        .tp-4 { top: 10px; right: 0px; transform: rotate(30deg); }
+
+        .main-pad {
+            position: absolute;
+            bottom: 0; left: 22px;
+            width: 86px; height: 76px;
+            background: var(--paw-skin-color);
+            border-radius: 40% 40% 35% 35%;
+            border: 4px solid #5D4037;
+        }
+        .main-pad::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 66px; height: 56px;
+            background: var(--paw-main-color);
+            border-radius: 50% 50% 45% 45%;
+        }
+
+        #status-label {
+            background: #5D4037;
+            padding: 8px 25px;
+            border-radius: 20px;
+            font-size: 16px;
+            font-weight: 900;
+            color: white;
+            box-shadow: var(--shadow);
+            border: 2px solid rgba(255,255,255,0.2);
+            min-width: 180px;
+            text-align: center;
+        }
+
+        /* フッターボタン（さらに端へ寄せた） */
+        .footer-btn {
+            position: absolute;
+            bottom: 15px; /* 30pxから下げた */
+            width: 75px; height: 75px;
+            background: white;
+            border: 4px solid #5D4037;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 12px;
+            font-weight: 900;
+            color: #5D4037;
+            box-shadow: var(--shadow);
+            cursor: pointer;
+            z-index: 30;
+        }
+
+        #btn-bg { left: 20px; }
+        #btn-log { right: 20px; }
+        .footer-btn span { font-size: 26px; margin-bottom: 2px; }
+
+        /* モーダル */
+        #modal-overlay {
+            display: none;
+            position: fixed;
+            top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.6);
+            z-index: 100;
+            justify-content: center; align-items: center;
+        }
+        #modal {
+            width: 88%; max-width: 400px;
+            background: white;
+            border: 6px solid #5D4037;
+            border-radius: 30px;
+            padding: 25px;
+            text-align: center;
+            box-shadow: 12px 12px 0px rgba(0,0,0,0.3);
+        }
+        #modal-btn {
+            margin-top: 20px;
+            background: #5D4037;
+            color: white;
+            border: none;
+            padding: 12px 40px;
+            border-radius: 15px;
+            font-weight: 900;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .zukan-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            max-height: 45vh;
+            overflow-y: auto;
+            padding: 5px;
+        }
+        .zukan-item {
+            background: #F0F0F0;
+            border: 3px solid #DDD;
+            border-radius: 18px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .zukan-item.unlocked {
+            background: white;
+            border-color: #5D4037;
+        }
+
+        .theme-option {
+            margin: 12px 0;
+            padding: 15px;
+            background: #FFF;
+            border: 3px solid #5D4037;
+            border-radius: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            font-weight: 900;
+        }
+
+        /* パーティクル */
+        .nature-particle {
+            position: absolute;
+            pointer-events: none;
+            z-index: 2;
+            opacity: 0.8;
+        }
+        @keyframes drift {
+            0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+            10% { opacity: 0.8; }
+            90% { opacity: 0.8; }
+            100% { transform: translateY(-100vh) rotate(360deg); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="bg-layer"></div>
+        <div id="bg-overlay"></div>
+        <div id="nature-particles"></div>
+
+        <div id="timer-board">
+            <div style="font-size: 12px; color: #8D6E63; font-weight: 900;">SLEEP TIMER</div>
+            <div id="timer-display">00:00:00</div>
+        </div>
+
+        <div id="animal-field"></div>
+
+        <div id="paw-button-container">
+            <div id="sleep-btn-paw">
+                <div class="toe-pad tp-1"></div>
+                <div class="toe-pad tp-2"></div>
+                <div class="toe-pad tp-3"></div>
+                <div class="toe-pad tp-4"></div>
+                <div class="main-pad"></div>
+            </div>
+            <div id="status-label">おやすみの じゅんび</div>
+        </div>
+
+        <div id="btn-bg" class="footer-btn"><span>🎨</span>けしき</div>
+        <div id="btn-log" class="footer-btn"><span>📖</span>ずかん</div>
+    </div>
+
+    <div id="modal-overlay">
+        <div id="modal">
+            <div id="modal-title" style="font-weight:900; color:#5D4037; font-size:22px; margin-bottom:15px;"></div>
+            <div id="modal-body" style="font-weight:700; color:#795548; line-height:1.6;"></div>
+            <button id="modal-btn">OK</button>
+        </div>
+    </div>
+
+    <script>
+        const themes = [
+            { name: 'しばふの広場', color: '#A5D6A7', overlay: 'transparent', particle: '🍃', neon: '#FFFFFF' },
+            { name: 'ゆうやけ公園', color: '#FFAB91', overlay: 'rgba(255,100,0,0.1)', particle: '🍂', neon: '#FFD180' },
+            { name: 'よぞら', color: '#283593', overlay: 'rgba(0,0,0,0.3)', particle: '✨', neon: '#80D8FF' },
+            { name: 'ゆめいろ', color: '#F48FB1', overlay: 'rgba(255,255,255,0.2)', particle: '💖', neon: '#F8BBD0' },
+            { name: 'おもちゃの海', color: '#4FC3F7', overlay: 'rgba(0,0,100,0.1)', particle: '🫧', neon: '#B2EBF2' }
+        ];
+
+        const animalData = [
+            { emoji: '🐰', name: 'うさぎ' }, { emoji: '🐼', name: 'ぱんだ' }, { emoji: '🐹', name: 'はむすたー' },
+            { emoji: '🦊', name: 'きつね' }, { emoji: '🐨', name: 'こあら' }, { emoji: '🐱', name: 'ねこ' },
+            { emoji: '🐶', name: 'いぬ' }, { emoji: '🦁', name: 'らいおん' }, { emoji: '🐧', name: 'ぺんぎん' },
+            { emoji: '🐘', name: 'ぞう' }, { emoji: '🐥', name: 'ひよこ' }, { emoji: '🐢', name: 'かめ' }
+        ];
+
+        let isSleeping = false;
+        let seconds = 0;
+        let timer = null;
+        let unlockedCount = 3;
+
+        function init() {
+            setTheme(0);
+            renderAnimals();
+            document.getElementById('sleep-btn-paw').addEventListener('click', toggleSleep);
+            document.getElementById('btn-bg').addEventListener('click', showThemes);
+            document.getElementById('btn-log').addEventListener('click', showZukan);
+            document.getElementById('modal-btn').addEventListener('click', () => {
+                document.getElementById('modal-overlay').style.display = 'none';
+            });
+        }
+
+        function setTheme(idx) {
+            const t = themes[idx];
+            document.documentElement.style.setProperty('--bg-color', t.color);
+            document.documentElement.style.setProperty('--neon-color', t.neon);
+            document.getElementById('bg-overlay').style.backgroundColor = t.overlay;
+            
+            const container = document.getElementById('nature-particles');
+            container.innerHTML = '';
+            for(let i=0; i<15; i++) {
+                const p = document.createElement('div');
+                p.className = 'nature-particle';
+                p.innerText = t.particle;
+                p.style.left = Math.random() * 100 + '%';
+                p.style.bottom = '-50px';
+                p.style.fontSize = (20 + Math.random() * 25) + 'px';
+                p.style.animation = `drift ${5 + Math.random()*10}s infinite linear`;
+                p.style.animationDelay = Math.random() * 5 + 's';
+                container.appendChild(p);
+            }
+        }
+
+        function toggleSleep() {
+            const container = document.getElementById('game-container');
+            const label = document.getElementById('status-label');
+            if(!isSleeping) {
+                isSleeping = true;
+                seconds = 0;
+                container.classList.add('sleeping');
+                label.innerText = 'すやすや...';
+                timer = setInterval(() => {
+                    seconds++;
+                    document.getElementById('timer-display').innerText = formatTime(seconds);
+                }, 1000);
+            } else {
+                clearInterval(timer);
+                isSleeping = false;
+                container.classList.remove('sleeping');
+                label.innerText = 'おやすみの じゅんび';
+                finishSleep();
+            }
+        }
+
+        function formatTime(s) {
+            const h = Math.floor(s / 3600).toString().padStart(2, '0');
+            const m = Math.floor((s % 3600) / 60).toString().padStart(2, '0');
+            const sec = (s % 60).toString().padStart(2, '0');
+            return `${h}:${m}:${sec}`;
+        }
+
+        function finishSleep() {
+            const required = 60; 
+            if(seconds >= required) {
+                unlockedCount = Math.min(unlockedCount + 1, animalData.length);
+                openModal('おはよう！', 'よくねむれましたね！<br>新しいどうぶつが広場にやってきたかも？');
+            } else {
+                openModal('おきたの？', `あと ${required - seconds}秒 ねると<br>新しいなかまが来るかもしれません。`);
+            }
+            renderAnimals();
+        }
+
+        function renderAnimals() {
+            const field = document.getElementById('animal-field');
+            field.innerHTML = '';
+            const count = Math.min(unlockedCount, 12);
+            for(let i=0; i<count; i++) {
+                const div = document.createElement('div');
+                div.className = 'animal';
+                div.style.left = (15 + Math.random() * 70) + '%';
+                // 動物の出現位置を 25%〜50% にさらに絞り込み、下のボタンとの距離を空ける
+                div.style.top = (25 + Math.random() * 25) + '%';
+                
+                const emoji = document.createElement('div');
+                emoji.innerText = animalData[i].emoji;
+                
+                const shadow = document.createElement('div');
+                shadow.className = 'animal-shadow';
+                
+                div.appendChild(emoji);
+                div.appendChild(shadow);
+                
+                div.animate([
+                    { transform: 'translateY(0)' },
+                    { transform: 'translateY(15px)' }
+                ], {
+                    duration: 1500 + Math.random()*1500,
+                    iterations: Infinity,
+                    direction: 'alternate',
+                    easing: 'ease-in-out'
+                });
+
+                div.onclick = (e) => {
+                    e.stopPropagation();
+                    div.animate([
+                        { transform: 'scale(1) rotate(0deg)' },
+                        { transform: 'scale(1.4) rotate(15deg)' },
+                        { transform: 'scale(1) rotate(0deg)' }
+                    ], { duration: 400 });
+                };
+                
+                field.appendChild(div);
+            }
+        }
+
+        function openModal(title, body) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-body').innerHTML = body;
+            document.getElementById('modal-overlay').style.display = 'flex';
+        }
+
+        function showThemes() {
+            let content = themes.map((t, i) => `
+                <div class="theme-option" onclick="setTheme(${i}); document.getElementById('modal-overlay').style.display='none';">
+                    <div style="width:35px; height:35px; background:${t.color}; border:3px solid #5D4037; border-radius:8px; margin-right:15px;"></div>
+                    <span>${t.name}</span>
+                </div>
+            `).join('');
+            openModal('けしきを かえる', content);
+        }
+
+        function showZukan() {
+            let content = '<div class="zukan-grid">';
+            animalData.forEach((a, i) => {
+                const unlocked = i < unlockedCount;
+                content += `
+                    <div class="zukan-item ${unlocked ? 'unlocked' : ''}">
+                        <div style="font-size:35px; filter:${unlocked ? '' : 'grayscale(1) opacity(0.3)'}">${unlocked ? a.emoji : '?'}</div>
+                        <div style="font-size:12px; margin-top:8px; font-weight:900;">${unlocked ? a.name : '???'}</div>
+                    </div>
+                `;
+            });
+            content += '</div>';
+            openModal('どうぶつ図鑑', content);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
